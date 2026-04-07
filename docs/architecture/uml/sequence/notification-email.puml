@@ -1,0 +1,23 @@
+@startuml
+title Notification - Email Channel
+
+participant EventPublisher as EP
+participant NotificationService as NS
+participant TemplateRenderer as TR
+participant EmailAdapter as EA
+database Repository as Repo
+external MailGateway as MG
+
+EP -> NS: on(AppointmentCreatedEvent|CancelledEvent)
+NS -> Repo: save(Notification[type=EMAIL,status=PENDING])
+Repo --> NS: Notification
+NS -> TR: render(template, model)
+TR --> NS: content
+NS -> EA: sendEmail(to, subject, content)
+EA -> MG: SMTP/API send
+MG --> EA: delivered|failed
+EA --> NS: result
+NS -> Repo: update(Notification status)
+Repo --> NS: ack
+
+@enduml

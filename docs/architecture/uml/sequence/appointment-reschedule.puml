@@ -1,0 +1,29 @@
+@startuml
+title Appointment Reschedule Sequence
+
+actor Client
+participant API
+participant AppointmentService as AS
+participant SchedulerService as SS
+participant SchedulingStrategy as Strat
+database Repository as Repo
+participant EventPublisher as EP
+participant NotificationService as NS
+
+Client -> API: PATCH /appointments/{id}
+API -> AS: rescheduleAppointment(id, newStart)
+AS -> Repo: findById(id)
+Repo --> AS: Appointment
+AS -> SS: generateSlots(provider, service, startDate, endDate)
+SS -> Strat: computeSlots(...)
+Strat --> SS: slots
+SS --> AS: selected TimeSlot
+AS -> Repo: save(appointment[new start/end])
+Repo --> AS: Appointment
+AS -> EP: publish(AppointmentRescheduledEvent)
+EP -> NS: notify(recipient, details)
+NS --> EP: ack
+AS --> API: 200 OK\nUpdated appointment
+API --> Client: Appointment payload
+
+@enduml

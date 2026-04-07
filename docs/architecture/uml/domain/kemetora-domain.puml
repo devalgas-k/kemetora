@@ -1,0 +1,275 @@
+@startuml
+title Kemetora - Domain Model (JPA-ready)
+
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+left to right direction
+
+package "Common" {
+  abstract class BaseEntity {
+    +id: Long
+    +createdAt: Instant
+    +updatedAt: Instant
+    +version: Long
+  }
+
+  enum RoleType {
+    ADMIN
+    PROVIDER
+    CLIENT
+    APPRENTICE
+  }
+
+  enum AppointmentStatus {
+    PENDING
+    CONFIRMED
+    CANCELLED
+    COMPLETED
+  }
+
+  enum SlotStatus {
+    FREE
+    RESERVED
+    BLOCKED
+  }
+
+  enum NotificationType {
+    EMAIL
+    SMS
+    PUSH
+  }
+
+  enum NotificationStatus {
+    PENDING
+    SENT
+    FAILED
+    READ
+  }
+
+  enum TaskStatus {
+    TODO
+    IN_PROGRESS
+    DONE
+  }
+
+  enum DayOfWeek {
+    MONDAY
+    TUESDAY
+    WEDNESDAY
+    THURSDAY
+    FRIDAY
+    SATURDAY
+    SUNDAY
+  }
+}
+
+package "Organizations_Users" {
+  class Organization {
+    +name: String
+    +code: String
+    +active: boolean
+  }
+
+  class Role {
+    +type: RoleType
+    +name: String
+  }
+
+  class User {
+    +email: String
+    +fullName: String
+    +active: boolean
+  }
+
+  class UserRole {
+  }
+
+  BaseEntity <|-- Organization
+  BaseEntity <|-- Role
+  BaseEntity <|-- User
+  BaseEntity <|-- UserRole
+
+  User "0..*" --> "1" Organization
+  Role "0..*" --> "0..1" Organization
+  UserRole "0..*" --> "1" User
+  UserRole "0..*" --> "1" Role
+  UserRole "0..*" --> "1" Organization
+}
+
+package "Services_Scheduling" {
+  class Service {
+    +name: String
+    +durationMinutes: Integer
+    +priceCents: Long
+    +currency: String
+  }
+
+  class ProviderService {
+  }
+
+  class Availability {
+    +dayOfWeek: DayOfWeek
+    +startTime: LocalTime
+    +endTime: LocalTime
+    +type: String
+  }
+
+  class TimeSlot {
+    +start: OffsetDateTime
+    +end: OffsetDateTime
+    +status: SlotStatus
+  }
+
+  interface SchedulingStrategy {
+    +computeSlots(provider: User, service: Service, startDate: LocalDate, endDate: LocalDate): List<TimeSlot>
+    +schedule(provider: User, client: User, service: Service, preferredStart: OffsetDateTime): TimeSlot
+  }
+
+  class FirstAvailableStrategy
+  class PriorityBasedStrategy
+  class AIReadyStrategy
+
+  class SchedulerService {
+    +setStrategy(strategy: SchedulingStrategy)
+    +generateSlots(provider: User, service: Service, startDate: LocalDate, endDate: LocalDate): List<TimeSlot>
+  }
+
+  BaseEntity <|-- Service
+  BaseEntity <|-- ProviderService
+  BaseEntity <|-- Availability
+  BaseEntity <|-- TimeSlot
+
+  Service "0..*" --> "1" Organization
+  ProviderService "0..*" --> "1" Organization
+  ProviderService "0..*" --> "1" User : provider
+  ProviderService "0..*" --> "1" Service
+
+  Availability "0..*" --> "1" Organization
+  Availability "0..*" --> "1" User : provider
+
+  TimeSlot "0..*" --> "1" Organization
+  TimeSlot "0..*" --> "1" User : provider
+  TimeSlot "0..*" --> "0..1" Service
+
+  SchedulingStrategy <|.. FirstAvailableStrategy
+  SchedulingStrategy <|.. PriorityBasedStrategy
+  SchedulingStrategy <|.. AIReadyStrategy
+
+  SchedulerService ..> SchedulingStrategy
+}
+
+package "Appointments" {
+  class Appointment {
+    +start: OffsetDateTime
+    +end: OffsetDateTime
+    +status: AppointmentStatus
+    +notes: String
+  }
+
+  BaseEntity <|-- Appointment
+
+  Appointment "0..*" --> "1" Organization
+  Appointment "0..*" --> "1" Service
+  Appointment "0..*" --> "1" User : provider
+  Appointment "0..*" --> "1" User : client
+  TimeSlot "0..*" --> "0..1" Appointment
+}
+
+package "Notifications_Audit" {
+  class Notification {
+    +type: NotificationType
+    +status: NotificationStatus
+    +content: String
+    +sentAt: OffsetDateTime
+    +readAt: OffsetDateTime
+  }
+
+  class AuditLog {
+    +entityType: String
+    +entityId: Long
+    +action: String
+    +details: String
+    +occurredAt: OffsetDateTime
+  }
+
+  BaseEntity <|-- Notification
+  BaseEntity <|-- AuditLog
+
+  Notification "0..*" --> "1" Organization
+  Notification "0..*" --> "1" User : recipient
+  Notification "0..*" --> "0..1" Appointment
+
+  AuditLog "0..*" --> "1" Organization
+  AuditLog "0..*" --> "0..1" User : actor
+}
+
+package "Apprentice_Mode" {
+  class Task {
+    +title: String
+    +description: String
+    +status: TaskStatus
+    +points: Integer
+    +dueDate: LocalDate
+  }
+
+  class LearningProgress {
+    +score: Integer
+    +completedTasks: Integer
+    +lastUpdated: OffsetDateTime
+  }
+
+  BaseEntity <|-- Task
+  BaseEntity <|-- LearningProgress
+
+  Task "0..*" --> "1" Organization
+  Task "0..*" --> "0..1" User : assignedTo
+
+  LearningProgress "0..*" --> "1" Organization
+  LearningProgress "0..*" --> "1" User
+}
+
+package "Domain_Events" {
+  abstract class DomainEvent {
+    +occurredAt: Instant
+  }
+
+  class AppointmentCreatedEvent {
+    +appointmentId: Long
+  }
+
+  class AppointmentCancelledEvent {
+    +appointmentId: Long
+    +reason: String
+  }
+
+  class AppointmentRescheduledEvent {
+    +appointmentId: Long
+    +oldStart: OffsetDateTime
+    +oldEnd: OffsetDateTime
+    +newStart: OffsetDateTime
+    +newEnd: OffsetDateTime
+  }
+
+  DomainEvent <|-- AppointmentCreatedEvent
+  DomainEvent <|-- AppointmentCancelledEvent
+  DomainEvent <|-- AppointmentRescheduledEvent
+
+  AppointmentService ..> AppointmentCreatedEvent
+  AppointmentService ..> AppointmentCancelledEvent
+  AppointmentService ..> AppointmentRescheduledEvent
+}
+
+package "Application_Services" {
+  class AppointmentService {
+    +bookAppointment(provider: User, client: User, service: Service, preferredStart: OffsetDateTime): Appointment
+    +cancelAppointment(appointmentId: Long, reason: String)
+    +rescheduleAppointment(appointmentId: Long, newStart: OffsetDateTime): Appointment
+  }
+
+  AppointmentService ..> SchedulerService
+  AppointmentService ..> TimeSlot
+  AppointmentService ..> Appointment
+}
+
+@enduml

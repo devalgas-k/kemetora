@@ -1,0 +1,23 @@
+@startuml
+title Appointment Cancellation Sequence
+
+actor Client
+participant API
+participant AppointmentService as AS
+database Repository as Repo
+participant EventPublisher as EP
+participant NotificationService as NS
+
+Client -> API: DELETE /appointments/{id}
+API -> AS: cancelAppointment(id, reason)
+AS -> Repo: findById(id)
+Repo --> AS: Appointment
+AS -> Repo: save(appointment[status=CANCELLED])
+Repo --> AS: Appointment
+AS -> EP: publish(AppointmentCancelledEvent)
+EP -> NS: notify(recipient, details)
+NS --> EP: ack
+AS --> API: 204 No Content
+API --> Client: Ack
+
+@enduml

@@ -1,0 +1,103 @@
+@startuml
+title Kemetora - Compact Domain Map
+
+left to right direction
+hide empty members
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+
+package "Organizations_Users" {
+  class Organization
+  class User
+  class Role
+  class UserRole
+}
+
+package "Services_Scheduling" {
+  class Service
+  class ProviderService
+  class Availability
+  class TimeSlot
+  interface SchedulingStrategy
+  class FirstAvailableStrategy
+  class PriorityBasedStrategy
+  class AIReadyStrategy
+  class SchedulerService
+}
+
+package "Appointments" {
+  class Appointment
+}
+
+package "Notifications_Audit" {
+  class Notification
+  class AuditLog
+}
+
+package "Apprentice_Mode" {
+  class Task
+  class LearningProgress
+}
+
+package "Application_Services" {
+  class AppointmentService
+}
+
+package "Domain_Events" {
+  abstract class DomainEvent
+  class AppointmentCreatedEvent
+  class AppointmentCancelledEvent
+  class AppointmentRescheduledEvent
+}
+
+User --> Organization
+Role --> Organization
+UserRole --> User
+UserRole --> Role
+UserRole --> Organization
+
+Service --> Organization
+ProviderService --> Organization
+ProviderService --> User : provider
+ProviderService --> Service
+
+Availability --> Organization
+Availability --> User : provider
+
+TimeSlot --> Organization
+TimeSlot --> User : provider
+TimeSlot --> Service
+
+Appointment --> Organization
+Appointment --> Service
+Appointment --> User : provider
+Appointment --> User : client
+TimeSlot --> Appointment
+
+Notification --> Organization
+Notification --> User : recipient
+Notification --> Appointment
+
+AuditLog --> Organization
+AuditLog --> User : actor
+
+Task --> Organization
+Task --> User : assignedTo
+LearningProgress --> Organization
+LearningProgress --> User
+
+SchedulingStrategy <|.. FirstAvailableStrategy
+SchedulingStrategy <|.. PriorityBasedStrategy
+SchedulingStrategy <|.. AIReadyStrategy
+SchedulerService ..> SchedulingStrategy
+
+AppointmentService ..> SchedulerService
+AppointmentService ..> AppointmentCreatedEvent
+AppointmentService ..> AppointmentCancelledEvent
+AppointmentService ..> AppointmentRescheduledEvent
+
+DomainEvent <|-- AppointmentCreatedEvent
+DomainEvent <|-- AppointmentCancelledEvent
+DomainEvent <|-- AppointmentRescheduledEvent
+
+@enduml

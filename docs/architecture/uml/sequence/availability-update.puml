@@ -1,0 +1,23 @@
+@startuml
+title Availability Update Sequence
+
+actor Provider
+participant API
+participant AvailabilityService as AS
+participant AvailabilityValidator as AV
+database Repository as Repo
+participant EventPublisher as EP
+
+Provider -> API: PATCH /availabilities/{id}
+API -> AS: updateAvailability(id, payload)
+AS -> Repo: findById(id)
+Repo --> AS: Availability
+AS -> AV: validateUpdate(availability, payload)
+AV --> AS: ok
+AS -> Repo: save(Availability updated)
+Repo --> AS: Availability
+AS -> EP: publish(AvailabilityUpdatedEvent)
+AS --> API: 200 OK\nUpdated availability
+API --> Provider: Availability payload
+
+@enduml

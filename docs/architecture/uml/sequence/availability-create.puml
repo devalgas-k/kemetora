@@ -1,0 +1,21 @@
+@startuml
+title Availability Create Sequence
+
+actor Provider
+participant API
+participant AvailabilityService as AS
+participant AvailabilityValidator as AV
+database Repository as Repo
+participant EventPublisher as EP
+
+Provider -> API: POST /availabilities
+API -> AS: createAvailability(payload)
+AS -> AV: validate(payload)
+AV --> AS: ok
+AS -> Repo: save(Availability)
+Repo --> AS: Availability
+AS -> EP: publish(AvailabilityCreatedEvent)
+AS --> API: 201 Created\nAvailability details
+API --> Provider: Availability payload
+
+@enduml

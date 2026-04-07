@@ -1,0 +1,27 @@
+@startuml
+title Appointment Booking Sequence
+
+actor Client
+participant API
+participant AppointmentService as AS
+participant SchedulerService as SS
+participant SchedulingStrategy as Strat
+database Repository as Repo
+participant EventPublisher as EP
+participant NotificationService as NS
+
+Client -> API: POST /appointments
+API -> AS: bookAppointment(provider, client, service, preferredStart)
+AS -> SS: generateSlots(provider, service, startDate, endDate)
+SS -> Strat: computeSlots(...)
+Strat --> SS: slots
+SS --> AS: selected TimeSlot
+AS -> Repo: save(Appointment)
+Repo --> AS: Appointment
+AS -> EP: publish(AppointmentCreatedEvent)
+EP -> NS: notify(recipient, details)
+NS --> EP: ack
+AS --> API: 201 Created\nAppointment details
+API --> Client: Appointment payload
+
+@enduml
